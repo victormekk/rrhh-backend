@@ -108,6 +108,15 @@ class AnticiposAguinaldo
         IngresoDeduccionAplicada::where('nombre_aguinaldo', $nombre)->where('aplicada', false)->delete();
     }
 
+    // Al sacar a un empleado del lote: sus anticipos pendientes ahí vuelven a quedar
+    // pendientes para la próxima planilla de su concepto.
+    public function liberarEmpleado(string $nombre, int $idEmpleado): void
+    {
+        IngresoDeduccionAplicada::where('nombre_aguinaldo', $nombre)->where('aplicada', false)
+            ->whereHas('ingresoDeduccion', fn ($q) => $q->where('id_empleado', $idEmpleado))
+            ->delete();
+    }
+
     private function filas(string $nombre)
     {
         return AguinaldoFijo::where('nombre_aguinaldo', $nombre)->where('estado', 'Activo')->lockForUpdate()->get()

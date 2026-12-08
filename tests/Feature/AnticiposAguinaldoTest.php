@@ -167,6 +167,34 @@ class AnticiposAguinaldoTest extends TestCase
         $this->assertSame(0, $registro->aplicaciones()->count());
     }
 
+    public function test_sacar_a_un_extra_del_lote_libera_su_anticipo(): void
+    {
+        $otro = $this->empleado(auth()->id(), DB::table('departamentos')->value('id'), DB::table('cargos')->value('id'), 'JOEL', [
+            'tipo_contrato' => 'Extra', 'fecha_inicio' => '2026-10-05', 'salario_base' => 12000,
+            'salario_quincenal' => 6000, 'salario_diario' => 400, 'salario_por_hora' => 50,
+            'sin_promedio_dias' => true,
+        ]);
+        $this->anticipo($otro, 'Aguinaldo', 100)->assertCreated();
+        $this->generar('Aguinaldo Extras', 'Aguinaldo', 'Extras')->assertCreated()->assertJsonPath('extras_generados', 2);
+
+        $fila = AguinaldoExtra::where('id_empleado', $otro)->first();
+        $this->deleteJson("/api/aguinaldo/extras/{$fila->id}")->assertOk();
+
+        $this->getJson('/api/aguinaldo/Aguinaldo Extras')->assertOk()
+            ->assertJsonCount(1, 'extras')
+            ->assertJsonPath('totales_extras.total_aguinaldo', 12000);
+        // El anticipo vuelve a quedar pendiente para la próxima planilla.
+        $this->assertSame(0, IngresoDeduccion::first()->aplicaciones()->count());
+
+        // El último que queda no se puede sacar (se anula la planilla).
+        $ultimo = AguinaldoExtra::where('nombre_aguinaldo', 'Aguinaldo Extras')->value('id');
+        $this->deleteJson("/api/aguinaldo/extras/{$ultimo}")->assertStatus(422);
+
+        // Cerrada ya no se modifica.
+        $this->postJson('/api/aguinaldo/Aguinaldo Extras/cerrar')->assertOk();
+        $this->deleteJson("/api/aguinaldo/extras/{$ultimo}")->assertStatus(422);
+    }
+
     public function test_no_entra_en_la_planilla_quincenal_ni_puede_ser_ingreso(): void
     {
         $this->postJson('/api/ingresos-deducciones', [

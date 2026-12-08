@@ -315,6 +315,34 @@ class AguinaldoController extends Controller
         });
     }
 
+    // ─── Sacar a un extra del lote ────────────────────────────────
+    // Ej. un extra que recién entró y su promediado sale casi en nada: no se le paga,
+    // así que se quita del lote (deja de salir en la tabla, los totales y los archivos).
+    public function destroyExtra($id)
+    {
+        $registro = DB::transaction(function () use ($id) {
+            $registro = AguinaldoExtra::lockForUpdate()->findOrFail($id);
+            abort_if($registro->estado === 'Cerrado', 422, 'No se puede modificar un aguinaldo cerrado.');
+
+            $quedan = AguinaldoFijo::where('nombre_aguinaldo', $registro->nombre_aguinaldo)->count()
+                + AguinaldoExtra::where('nombre_aguinaldo', $registro->nombre_aguinaldo)->count();
+            abort_if($quedan <= 1, 422, 'Es el único empleado de la planilla; si no se va a pagar, anula la planilla.');
+
+            app(AnticiposAguinaldo::class)->liberarEmpleado($registro->nombre_aguinaldo, (int) $registro->id_empleado);
+            $registro->delete();
+
+            return $registro;
+        });
+
+        $this->logActividad('eliminado', 'Planillas Especiales', sprintf(
+            "%s %s sacado de la planilla especial '%s' (total L %s).",
+            $registro->nombres, $registro->apellidos, $registro->nombre_aguinaldo,
+            number_format((float) $registro->total_aguinaldo, 2)
+        ));
+
+        return response()->json(['message' => 'Empleado sacado de la planilla.']);
+    }
+
     // ─── Close batch ──────────────────────────────────────────────
     public function cerrar($nombre)
     {
