@@ -315,13 +315,23 @@ class AguinaldoController extends Controller
         });
     }
 
-    // ─── Sacar a un extra del lote ────────────────────────────────
+    // ─── Sacar a un empleado del lote ─────────────────────────────
     // Ej. un extra que recién entró y su promediado sale casi en nada: no se le paga,
     // así que se quita del lote (deja de salir en la tabla, los totales y los archivos).
+    public function destroyFijo($id)
+    {
+        return $this->sacarDelLote(AguinaldoFijo::class, $id);
+    }
+
     public function destroyExtra($id)
     {
-        $registro = DB::transaction(function () use ($id) {
-            $registro = AguinaldoExtra::lockForUpdate()->findOrFail($id);
+        return $this->sacarDelLote(AguinaldoExtra::class, $id);
+    }
+
+    private function sacarDelLote(string $modelo, $id)
+    {
+        $registro = DB::transaction(function () use ($modelo, $id) {
+            $registro = $modelo::lockForUpdate()->findOrFail($id);
             abort_if($registro->estado === 'Cerrado', 422, 'No se puede modificar un aguinaldo cerrado.');
 
             $quedan = AguinaldoFijo::where('nombre_aguinaldo', $registro->nombre_aguinaldo)->count()

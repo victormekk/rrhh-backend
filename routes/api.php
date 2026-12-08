@@ -121,6 +121,7 @@ Route::middleware(['auth:sanctum', 'usuario.activo'])->group(function () {
     Route::post('aguinaldo', [AguinaldoController::class, 'store'])->middleware('permiso:aguinaldo.crear');
     Route::put('aguinaldo/fijos/{id}', [AguinaldoController::class, 'updateFijo'])->middleware('permiso:aguinaldo.editar');
     Route::put('aguinaldo/extras/{id}', [AguinaldoController::class, 'updateExtra'])->middleware('permiso:aguinaldo.editar');
+    Route::delete('aguinaldo/fijos/{id}', [AguinaldoController::class, 'destroyFijo'])->whereNumber('id')->middleware('permiso:aguinaldo.editar');
     Route::delete('aguinaldo/extras/{id}', [AguinaldoController::class, 'destroyExtra'])->whereNumber('id')->middleware('permiso:aguinaldo.editar');
     Route::get('aguinaldo/extras/{id}/quincenas', [AguinaldoController::class, 'quincenasExtra'])->whereNumber('id')->middleware('permiso:aguinaldo.ver');
     // {nombre} acepta "/" (where .*): las rutas más específicas van primero.

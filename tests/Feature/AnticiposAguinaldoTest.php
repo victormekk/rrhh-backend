@@ -195,6 +195,27 @@ class AnticiposAguinaldoTest extends TestCase
         $this->deleteJson("/api/aguinaldo/extras/{$ultimo}")->assertStatus(422);
     }
 
+    public function test_sacar_a_un_fijo_del_lote_libera_su_anticipo(): void
+    {
+        $otro = $this->empleado(auth()->id(), DB::table('departamentos')->value('id'), DB::table('cargos')->value('id'), 'ANA', [
+            'tipo_contrato' => 'Fijo', 'fecha_inicio' => '2026-12-01', 'salario_base' => 15000,
+            'salario_quincenal' => 7500, 'salario_diario' => 500, 'salario_por_hora' => 62.5,
+        ]);
+        $this->anticipo($otro, 'Aguinaldo', 100)->assertCreated();
+        $this->generar('Aguinaldo Fijos', 'Aguinaldo', 'Fijos')->assertCreated()->assertJsonPath('fijos_generados', 2);
+
+        $fila = AguinaldoFijo::where('id_empleado', $otro)->first();
+        $this->deleteJson("/api/aguinaldo/fijos/{$fila->id}")->assertOk();
+
+        $this->getJson('/api/aguinaldo/Aguinaldo Fijos')->assertOk()
+            ->assertJsonCount(1, 'fijos')
+            ->assertJsonPath('totales_fijos.total_aguinaldo', 15000);
+        $this->assertSame(0, IngresoDeduccion::first()->aplicaciones()->count());
+
+        $ultimo = AguinaldoFijo::where('nombre_aguinaldo', 'Aguinaldo Fijos')->value('id');
+        $this->deleteJson("/api/aguinaldo/fijos/{$ultimo}")->assertStatus(422);
+    }
+
     public function test_no_entra_en_la_planilla_quincenal_ni_puede_ser_ingreso(): void
     {
         $this->postJson('/api/ingresos-deducciones', [
