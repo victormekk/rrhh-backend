@@ -26,6 +26,35 @@ class CalculoAguinaldo
         return max(0, round(($salario / 360) * $dias - $anticipo, 2));
     }
 
+    // Quincenas del promedio de salario: las 12 que terminan en la quincena del corte
+    // (corte 31/12 → 15/07 … 31/12; corte 30/06 → 15/01 … 30/06), sin las que terminan
+    // antes de la fecha de inicio. Devuelve las fechas de cierre (Y-m-d), de la más antigua a la última.
+    public static function quincenasPromedioSalario(Carbon $inicio, Carbon $corte): array
+    {
+        $fin = $corte->day <= 15 ? $corte->copy()->day(15) : $corte->copy()->endOfMonth();
+        $fechas = [];
+        for ($i = 0; $i < 12; $i++) {
+            if ($fin->gte($inicio->copy()->startOfDay())) {
+                $fechas[] = $fin->toDateString();
+            }
+            $fin = $fin->day === 15 ? $fin->copy()->subMonthNoOverflow()->endOfMonth() : $fin->copy()->day(15);
+        }
+
+        return array_reverse($fechas);
+    }
+
+    // Quincena (fecha de cierre) a la que pertenece una planilla: del 1 al 15 → día 15; si no, fin de mes.
+    public static function cierreQuincena(Carbon $fecha): string
+    {
+        return ($fecha->day <= 15 ? $fecha->copy()->day(15) : $fecha->copy()->endOfMonth())->toDateString();
+    }
+
+    // Promedio del salario mensual de las quincenas; si no hay ninguna, el salario actual.
+    public static function promedioSalario(array $salarios, float $actual): float
+    {
+        return $salarios ? round(array_sum($salarios) / count($salarios), 2) : round($actual, 2);
+    }
+
     // ── Extras ────────────────────────────────────────────────────────────────
 
     // Antigüedad en "días de 30": 30 si al corte cumple 360 días o más; si no,

@@ -10,7 +10,7 @@ class AguinaldoFijo extends Model
 
     protected $fillable = [
         'nombre_aguinaldo', 'departamento', 'nombres', 'apellidos', 'cargo', 'cuenta',
-        'fecha_inicio', 'salario_base', 'dias_trabajados', 'anticipo',
+        'fecha_inicio', 'salario_base', 'promedio_salario', 'salario_actual', 'dias_trabajados', 'anticipo',
         'total_aguinaldo', 'fecha_generada', 'fecha_corte', 'estado', 'tipo_aguinaldo', 'concepto',
         'id_empleado', 'id_info_laboral', 'id_departamento',
     ];
@@ -20,6 +20,8 @@ class AguinaldoFijo extends Model
         'fecha_generada'  => 'date',
         'fecha_corte'     => 'date',
         'salario_base'    => 'decimal:2',
+        'promedio_salario' => 'boolean',
+        'salario_actual'  => 'decimal:2',
         'anticipo'        => 'decimal:2',
         'total_aguinaldo' => 'decimal:2',
     ];

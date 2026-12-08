@@ -254,8 +254,9 @@ class AguinaldoController extends Controller
     public function updateFijo(Request $request, $id)
     {
         $request->validate([
-            'dias_trabajados' => 'sometimes|integer|min:0|max:360',
-            'anticipo'        => 'sometimes|numeric|min:0',
+            'dias_trabajados'  => 'sometimes|integer|min:0|max:360',
+            'anticipo'         => 'sometimes|numeric|min:0',
+            'promedio_salario' => 'sometimes|boolean',
         ]);
 
         // Registro bloqueado mientras se calcula y guarda (ver PlanillaController::updateDetalle).
@@ -263,18 +264,67 @@ class AguinaldoController extends Controller
             $registro = AguinaldoFijo::lockForUpdate()->findOrFail($id);
             abort_if($registro->estado === 'Cerrado', 422, 'No se puede editar un aguinaldo cerrado.');
 
+            // Promedio de salario de los últimos 6 meses (ej. le subieron el salario en el período).
+            $actual   = (float) ($registro->salario_actual ?? $registro->salario_base);
+            $promediar = $request->has('promedio_salario') ? $request->boolean('promedio_salario') : $registro->promedio_salario;
+            $salario  = $promediar ? $this->promedioSalarioFijo($registro, $actual)['promedio'] : $actual;
+
             $dias  = $request->input('dias_trabajados', $registro->dias_trabajados);
             $antic = (float) $request->input('anticipo', $registro->anticipo);
-            $total = CalculoAguinaldo::totalFijo((float) $registro->salario_base, (int) $dias, $antic);
+            $total = CalculoAguinaldo::totalFijo($salario, (int) $dias, $antic);
 
             $registro->update([
-                'dias_trabajados' => $dias,
-                'anticipo'        => $antic,
-                'total_aguinaldo' => $total,
+                'salario_base'     => $salario,
+                'promedio_salario' => $promediar,
+                'salario_actual'   => $promediar ? $actual : null,
+                'dias_trabajados'  => $dias,
+                'anticipo'         => $antic,
+                'total_aguinaldo'  => $total,
             ]);
 
             return response()->json($registro->fresh());
         });
+    }
+
+    // ─── Salarios de los últimos 6 meses de un fijo (desglose del promedio) ──
+    public function salariosFijo($id)
+    {
+        $registro = AguinaldoFijo::findOrFail($id);
+
+        return response()->json($this->promedioSalarioFijo($registro, (float) ($registro->salario_actual ?? $registro->salario_base)));
+    }
+
+    // Salario mensual de cada quincena (diario × 30 de su planilla); la quincena sin planilla
+    // todavía (ej. 31/12 al generar el aguinaldo) se cuenta con el salario actual.
+    private function promedioSalarioFijo(AguinaldoFijo $registro, float $actual): array
+    {
+        $fechas = CalculoAguinaldo::quincenasPromedioSalario(Carbon::parse($registro->fecha_inicio), Carbon::parse($registro->fecha_corte));
+
+        $deplanilla = [];
+        if ($fechas) {
+            $filas = DetallePlanilla::query()
+                ->join('cabecera_planillas as c', 'c.id', '=', 'detalle_planillas.id_cabecera_planilla')
+                ->where('detalle_planillas.id_empleado', $registro->id_empleado)
+                ->whereBetween('c.fecha_generada', [Carbon::parse($fechas[0])->startOfMonth()->toDateString(), end($fechas) . ' 23:59:59'])
+                ->orderBy('c.fecha_generada')->orderBy('detalle_planillas.id')
+                ->get(['c.fecha_generada', 'detalle_planillas.salario_diario']);
+            // Si hay más de una planilla en la quincena, vale la última.
+            foreach ($filas as $f) {
+                $deplanilla[CalculoAguinaldo::cierreQuincena(Carbon::parse($f->fecha_generada))] = round((float) $f->salario_diario * 30, 2);
+            }
+        }
+
+        $quincenas = array_map(fn ($fecha) => [
+            'fecha'       => $fecha,
+            'salario'     => $deplanilla[$fecha] ?? round($actual, 2),
+            'de_planilla' => isset($deplanilla[$fecha]),
+        ], $fechas);
+
+        return [
+            'quincenas'      => $quincenas,
+            'salario_actual' => round($actual, 2),
+            'promedio'       => CalculoAguinaldo::promedioSalario(array_column($quincenas, 'salario'), $actual),
+        ];
     }
 
     // ─── Update extras record ─────────────────────────────────────
