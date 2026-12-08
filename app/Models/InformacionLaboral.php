@@ -11,6 +11,12 @@ class InformacionLaboral extends Model
 
     protected $table = 'informacion_laboral';
 
+    // Ejecutivo: jefes, chef, etc. con su propia planilla fuera del sistema. Se registran
+    // solo para tenerlos en la lista (ej. cumpleaños): no entran en planillas ni en
+    // aguinaldo/catorceavo y no se les guarda salario.
+    public const EJECUTIVO = 'Ejecutivo';
+    public const TIPOS_CONTRATO = ['Fijo', 'Extra', self::EJECUTIVO];
+
     protected $fillable = [
         'tipo_contrato', 'fecha_inicio', 'fecha_cese', 'motivo_cese',
         'estado', 'moneda', 'forma_de_pago', 'num_cuenta',

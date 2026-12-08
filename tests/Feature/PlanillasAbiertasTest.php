@@ -127,6 +127,42 @@ class PlanillasAbiertasTest extends TestCase
         $this->assertNull($this->fila($this->rosa));
     }
 
+    public function test_un_ejecutivo_se_registra_sin_salario_y_no_entra_en_planillas(): void
+    {
+        $depto = DB::table('departamentos')->insertGetId(['nombre' => 'COCINA', 'id_usuario' => $this->admin]);
+        $cargo = DB::table('cargos')->insertGetId(['nombre' => 'CHEF', 'id_usuario' => $this->admin]);
+
+        $id = $this->postJson('/api/empleados', [
+            'nombres' => 'MARIO', 'apellidos' => 'CHEF', 'cedula' => '0801-1980-00001', 'genero' => 'Masculino',
+            'fecha_nacimiento' => '1980-05-10', 'estado_civil' => 'Casado/a', 'num_hijos' => 2,
+            'nacionalidad' => 'HONDUREÑA', 'residencia' => 'X', 'telefono' => '0000-0000',
+            'contacto_emergencia' => 'X', 'parentesco_emergencia' => 'OTRO', 'telefono_emergencia' => '0000-0000',
+            'tipo_sangre' => 'O+', 'id_cargo' => $cargo, 'id_departamento' => $depto,
+            'tipo_contrato' => 'Ejecutivo', 'fecha_inicio' => '2020-01-01', 'forma_de_pago' => 'Cheque', 'moneda' => 'Lempiras',
+            'salario_base' => 50000, 'usa_salario_minimo' => true,
+        ])->assertCreated()->json('id');
+
+        $il = \App\Models\Empleado::find($id)->informacionLaboral;
+        $this->assertSame('Ejecutivo', $il->tipo_contrato);
+        $this->assertEquals(0, $il->salario_base);
+        $this->assertNull($this->fila($id));
+
+        // Un fijo que pasa a ejecutivo sale de la planilla abierta.
+        $this->postJson("/api/empleados/{$this->rosa}/cese", [
+            'fecha_cese' => '2026-11-20', 'motivo_cese' => 'Renuncia', 'liquidacion' => 'No',
+        ])->assertOk();
+        $this->postJson("/api/empleados/{$this->rosa}/reintegro", [
+            'fecha_inicio' => '2026-11-25', 'tipo_contrato' => 'Ejecutivo', 'motivo' => 'Regresa como jefe',
+        ])->assertOk()->assertJsonPath('planillas', null);
+        $this->assertNull($this->fila($this->rosa));
+
+        // Tampoco entra en aguinaldo.
+        $this->postJson('/api/aguinaldo', [
+            'nombre_aguinaldo' => 'Aguinaldo 2026', 'concepto' => 'Aguinaldo', 'tipo_aguinaldo' => 'Fijos',
+            'fecha_generada' => '2026-12-15', 'fecha_corte' => '2026-12-31',
+        ])->assertStatus(422);
+    }
+
     public function test_un_prestamo_se_carga_al_registrarlo_y_sale_al_pausarlo_o_cancelarlo(): void
     {
         $fila = $this->fila($this->rosa);

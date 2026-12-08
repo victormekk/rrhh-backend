@@ -108,11 +108,11 @@ class EmpleadoController extends Controller
             'tipo_sangre'         => 'required|string|max:10',
             'id_cargo'           => 'required|exists:cargos,id',
             'id_departamento'     => 'required|exists:departamentos,id',
-            'tipo_contrato'       => 'required|string|max:20',
+            'tipo_contrato'       => ['required', Rule::in(InformacionLaboral::TIPOS_CONTRATO)],
             'fecha_inicio'        => ['required', 'date', new NoEs29Febrero],
             'forma_de_pago'       => 'required|string|max:50',
             'moneda'              => 'required|string|max:20',
-            'salario_base'        => 'required|numeric|min:0',
+            'salario_base'        => 'required_unless:tipo_contrato,' . InformacionLaboral::EJECUTIVO . '|nullable|numeric|min:0',
             'usa_salario_minimo'  => 'boolean',
             'sin_promedio_dias'   => 'boolean',
             'num_cuenta'          => 'nullable|string|max:25',
@@ -120,10 +120,12 @@ class EmpleadoController extends Controller
         ]);
 
         return DB::transaction(function () use ($request) {
-            $usaMinimo   = $request->boolean('usa_salario_minimo');
-            $salarioBase = $usaMinimo
+            // Los ejecutivos no pasan por las planillas del sistema: sin salario.
+            $esEjecutivo = $request->tipo_contrato === InformacionLaboral::EJECUTIVO;
+            $usaMinimo   = !$esEjecutivo && $request->boolean('usa_salario_minimo');
+            $salarioBase = $esEjecutivo ? 0.0 : ($usaMinimo
                 ? (float) (CampoVariable::where('nombre_campo', 'salario_minimo')->value('monto') ?? 16317.60)
-                : (float) $request->salario_base;
+                : (float) $request->salario_base);
 
             $infoLaboral = InformacionLaboral::create([
                 'tipo_contrato'      => $request->tipo_contrato,
@@ -230,7 +232,7 @@ class EmpleadoController extends Controller
             'tipo_sangre'         => 'required|string|max:10',
             'id_cargo'           => 'required|exists:cargos,id',
             'id_departamento'     => 'required|exists:departamentos,id',
-            'tipo_contrato'       => ['required', Rule::in(['Fijo', 'Extra'])],
+            'tipo_contrato'       => ['required', Rule::in(InformacionLaboral::TIPOS_CONTRATO)],
             'fecha_inicio'        => ['required', 'date', new NoEs29Febrero],
             'estado'              => ['required', Rule::in($estadosPermitidos)],
             // Cambio de tipo de contrato sin que el empleado se vaya: se respeta su fecha
@@ -246,7 +248,7 @@ class EmpleadoController extends Controller
             'cambio_puesto.observaciones'   => 'nullable|string|max:500',
             'forma_de_pago'       => 'required|string|max:50',
             'moneda'              => 'required|string|max:20',
-            'salario_base'        => 'required|numeric|min:0',
+            'salario_base'        => 'required_unless:tipo_contrato,' . InformacionLaboral::EJECUTIVO . '|nullable|numeric|min:0',
             'usa_salario_minimo'  => 'boolean',
             'sin_promedio_dias'   => 'boolean',
             'num_cuenta'          => 'nullable|string|max:25',
@@ -311,10 +313,12 @@ class EmpleadoController extends Controller
                 ]);
             }
 
-            $usaMinimo   = $request->boolean('usa_salario_minimo');
-            $salarioBase = $usaMinimo
+            // Los ejecutivos no pasan por las planillas del sistema: sin salario.
+            $esEjecutivo = $request->tipo_contrato === InformacionLaboral::EJECUTIVO;
+            $usaMinimo   = !$esEjecutivo && $request->boolean('usa_salario_minimo');
+            $salarioBase = $esEjecutivo ? 0.0 : ($usaMinimo
                 ? (float) (CampoVariable::where('nombre_campo', 'salario_minimo')->value('monto') ?? 16317.60)
-                : (float) $request->salario_base;
+                : (float) $request->salario_base);
 
             $il->update([
                 'tipo_contrato'      => $request->tipo_contrato,

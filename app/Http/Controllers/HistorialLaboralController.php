@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Empleado;
 use App\Models\HistorialLaboral;
+use App\Models\InformacionLaboral;
 use App\Services\PlanillasAbiertas;
 use App\Traits\EncabezadoExcel;
 use App\Traits\LogsActividad;
@@ -127,7 +128,7 @@ class HistorialLaboralController extends Controller
 
         $request->validate([
             'fecha_inicio'  => $reglasFecha,
-            'tipo_contrato' => ['required', Rule::in(['Fijo', 'Extra'])],
+            'tipo_contrato' => ['required', Rule::in(InformacionLaboral::TIPOS_CONTRATO)],
             'motivo'        => 'required|string|min:5|max:500',
         ], [
             'fecha_inicio.after' => 'La nueva fecha de inicio debe ser posterior a la fecha de cese (' . $il->fecha_cese?->format('d/m/Y') . ').',

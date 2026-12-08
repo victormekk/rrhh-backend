@@ -6,6 +6,7 @@ use App\Calculos\Fechas;
 use App\Models\CabeceraPlanilla;
 use App\Models\DetallePlanilla;
 use App\Models\Empleado;
+use App\Models\InformacionLaboral;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -16,17 +17,19 @@ class DashboardController extends Controller
         $hoy = Carbon::now();
 
         return response()->json([
-            'empleados_total'   => Empleado::count(),
+            // Los ejecutivos solo están para la lista de cumpleaños: no cuentan como personal.
+            'empleados_total'   => Empleado::whereHas('informacionLaboral',
+                fn($q) => $q->where('tipo_contrato', '<>', InformacionLaboral::EJECUTIVO))->count(),
             'empleados_activos' => Empleado::whereHas('informacionLaboral',
-                fn($q) => $q->where('estado', 'Activo'))->count(),
+                fn($q) => $q->where('estado', 'Activo')->where('tipo_contrato', '<>', InformacionLaboral::EJECUTIVO))->count(),
             'empleados_fijos'   => Empleado::whereHas('informacionLaboral',
                 fn($q) => $q->where('estado', 'Activo')->where('tipo_contrato', 'Fijo'))->count(),
             'empleados_extras'  => Empleado::whereHas('informacionLaboral',
                 fn($q) => $q->where('estado', 'Activo')->where('tipo_contrato', 'Extra'))->count(),
             'empleados_masculinos' => Empleado::where('genero', 'Masculino')
-                ->whereHas('informacionLaboral', fn($q) => $q->where('estado', 'Activo'))->count(),
+                ->whereHas('informacionLaboral', fn($q) => $q->where('estado', 'Activo')->where('tipo_contrato', '<>', InformacionLaboral::EJECUTIVO))->count(),
             'empleados_femeninos'  => Empleado::where('genero', 'Femenino')
-                ->whereHas('informacionLaboral', fn($q) => $q->where('estado', 'Activo'))->count(),
+                ->whereHas('informacionLaboral', fn($q) => $q->where('estado', 'Activo')->where('tipo_contrato', '<>', InformacionLaboral::EJECUTIVO))->count(),
             'cumpleanos_mes'    => Empleado::whereNotNull('fecha_nacimiento')
                 ->whereRaw('MONTH(fecha_nacimiento) = ?', [$hoy->month])
                 ->whereHas('informacionLaboral', fn($q) => $q->where('estado', 'Activo'))
