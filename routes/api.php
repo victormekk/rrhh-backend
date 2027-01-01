@@ -206,6 +206,8 @@ Route::middleware(['auth:sanctum', 'usuario.activo'])->group(function () {
     Route::get('bitacora', [LogSistemaController::class, 'index'])
         ->middleware('permiso:bitacora.ver,constancias.laboral,constancias.bancaria,constancias.voucher');
     Route::get('bitacora/pdf', [LogSistemaController::class, 'exportPdf'])->middleware('permiso:bitacora.exportar');
+    Route::get('bitacora/usuarios', [LogSistemaController::class, 'usuarios'])
+        ->middleware('permiso:bitacora.ver,constancias.laboral,constancias.bancaria,constancias.voucher');
 
     // Gestión de usuarios
     Route::get('usuarios/roles', [UsuarioController::class, 'roles'])->middleware('permiso:usuarios.ver');

@@ -126,6 +126,24 @@ class RolesPermisosTest extends TestCase
         $this->assertSame(['Constancias'], $modulos->unique()->values()->all());
     }
 
+    public function test_bitacora_filtra_por_usuario(): void
+    {
+        $ana  = $this->admin();
+        $beto = $this->admin();
+        $fila = fn($quien, $texto) => ['id_usuario' => $quien, 'accion' => 'editado', 'descripcion' => $texto,
+            'objeto_actualizado' => 'Empleados', 'fecha' => now()->toDateString(), 'created_at' => now()];
+        DB::table('bitacora')->insert([$fila($ana->id, 'De Ana'), $fila($beto->id, 'De Beto'), $fila($beto->id, 'Otra de Beto')]);
+
+        Sanctum::actingAs($ana);
+        $this->getJson("/api/bitacora?id_usuario={$beto->id}")->assertOk()
+            ->assertJsonPath('total', 2)
+            ->assertJsonPath('data.0.usuario.id', $beto->id);
+
+        // La lista del filtro trae solo a quienes tienen registros.
+        $ids = collect($this->getJson('/api/bitacora/usuarios')->assertOk()->json())->pluck('id')->sort()->values()->all();
+        $this->assertSame([$ana->id, $beto->id], $ids);
+    }
+
     public function test_crear_editar_y_eliminar_rol(): void
     {
         Sanctum::actingAs($this->admin());

@@ -75,6 +75,9 @@
     @if($filtros['modulo'])
       <div class="meta-item"><span>Módulo: </span><strong>{{ $filtros['modulo'] }}</strong></div>
     @endif
+    @if($filtros['usuario'])
+      <div class="meta-item"><span>Usuario: </span><strong>{{ $filtros['usuario'] }}</strong></div>
+    @endif
     @if($filtros['accion'])
       <div class="meta-item"><span>Acción: </span><strong>{{ ucfirst($filtros['accion']) }}</strong></div>
     @endif
