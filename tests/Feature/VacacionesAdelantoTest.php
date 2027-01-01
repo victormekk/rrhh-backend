@@ -202,6 +202,24 @@ class VacacionesAdelantoTest extends TestCase
         $this->assertSame($n1, $this->datosConstancia($primera)['correlativo']);
     }
 
+    public function test_el_correlativo_se_asigna_al_registrar_y_no_al_descargar(): void
+    {
+        DB::table('informacion_laboral')->update(['fecha_inicio' => '2025-08-01']);
+        $r1 = $this->postJson('/api/vacaciones', [
+            'id_empleado' => $this->empleado, 'fecha_inicio' => '2026-12-07', 'fecha_fin' => '2026-12-10',
+        ])->assertCreated();
+        $r2 = $this->postJson('/api/vacaciones', [
+            'id_empleado' => $this->empleado, 'fecha_inicio' => '2026-12-14', 'fecha_fin' => '2026-12-15',
+        ])->assertCreated();
+        $this->assertSame((int) $r1->json('correlativo') + 1, (int) $r2->json('correlativo'));
+
+        // Descargar la segunda primero (y varias veces) no cambia ni gasta números.
+        $this->assertSame($r2->json('correlativo'), $this->datosConstancia($r2->json('id'))['correlativo']);
+        $this->assertSame($r2->json('correlativo'), $this->datosConstancia($r2->json('id'))['correlativo']);
+        $this->assertSame($r1->json('correlativo'), $this->datosConstancia($r1->json('id'))['correlativo']);
+        $this->assertSame(2, DB::table('documentos_generados')->where('tipo', 'vacacion')->count());
+    }
+
     public function test_una_solicitud_normal_no_lleva_adelanto(): void
     {
         // Con un año cumplido (10 días) pide 6: no hay adelanto ni aviso en la constancia.

@@ -196,6 +196,10 @@ class VacacionController extends Controller
             'id_usuario'       => $request->user()->id,
         ]);
 
+        // El correlativo de la constancia se asigna al registrar las vacaciones; al
+        // descargarla (una o muchas veces) siempre sale este mismo número.
+        $solicitud->setAttribute('correlativo', $this->correlativoFijo('vacacion', $solicitud->id));
+
         $solicitud->load('empleado:id,nombres,apellidos');
         $adelanto = $adelantados > 0
             ? " ({$adelantados} adelantado(s) del período que inicia el " . Carbon::parse($saldo['proximo_periodo_inicio'])->format('d/m/Y') . ')'
@@ -296,7 +300,8 @@ class VacacionController extends Controller
 
         // Números de cuando se registró la solicitud, no los de hoy.
         $saldo = $this->calcularSaldo($solicitud->empleado, null, $solicitud);
-        // Siempre el mismo número para esta solicitud, aunque se descargue varias veces.
+        // El número que se le dio al registrarla (las registradas antes de este cambio lo
+        // reciben en su primera descarga); siempre el mismo, aunque se descargue varias veces.
         $correlativo = $this->correlativoFijo('vacacion', $solicitud->id);
 
         // Solo entre las registradas antes que esta, para que la constancia no cambie después.
