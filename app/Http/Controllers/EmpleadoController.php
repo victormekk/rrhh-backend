@@ -350,6 +350,13 @@ class EmpleadoController extends Controller
             $this->logActividad('editado', 'Empleados', "Empleado {$empleado->nombres} {$empleado->apellidos} actualizado.", $empleado->id);
             $planillas = $this->sincronizarPlanillas($request, $empleado);
 
+            // Si cambió entre cheque y transferencia (o de cuenta), también en las abiertas.
+            if (app(PlanillasAbiertas::class)->sincronizarCuenta($empleado->id)) {
+                $aviso = 'Forma de pago actualizada en las planillas abiertas.';
+                $this->logActividad('editado', 'Planillas', "{$empleado->nombres} {$empleado->apellidos}: {$aviso}", $empleado->id);
+                $planillas = trim("{$planillas} {$aviso}");
+            }
+
             return response()->json($this->ocultarSalarios(
                 $request,
                 $empleado->fresh(['informacionLaboral.banco', 'cargo', 'departamento'])

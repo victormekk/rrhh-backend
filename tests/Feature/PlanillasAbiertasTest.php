@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Models\AguinaldoFijo;
 use App\Models\DetallePlanilla;
+use App\Models\Empleado;
 use App\Models\IngresoDeduccion;
 use App\Models\Rol;
 use App\Models\User;
@@ -213,5 +215,42 @@ class PlanillasAbiertasTest extends TestCase
 
         $this->patchJson("/api/ingresos-deducciones/{$id}/estado", ['estado' => 'Cancelado'])->assertOk();
         $this->assertEquals(100, $fila->fresh()->otras_deducciones);
+    }
+
+    public function test_al_cambiar_la_forma_de_pago_se_actualizan_las_abiertas(): void
+    {
+        $this->postJson('/api/aguinaldo', [
+            'nombre_aguinaldo' => 'Aguinaldo 2026', 'concepto' => 'Aguinaldo', 'tipo_aguinaldo' => 'Fijos',
+            'fecha_generada' => '2026-12-15', 'fecha_corte' => '2026-12-31',
+        ])->assertSuccessful();
+
+        $this->guardarFicha('Transferencia');
+        $this->assertSame('123456', $this->fila($this->rosa)->cuenta_banco);
+        $this->assertSame('123456', AguinaldoFijo::where('id_empleado', $this->rosa)->value('cuenta'));
+
+        $this->guardarFicha('Cheque')->assertJsonPath('planillas', 'Forma de pago actualizada en las planillas abiertas.');
+        $this->assertNull($this->fila($this->rosa)->cuenta_banco);
+        $this->assertNull(AguinaldoFijo::where('id_empleado', $this->rosa)->value('cuenta'));
+
+        // Las cerradas no se tocan.
+        $this->postJson("/api/planillas/{$this->planilla}/cerrar")->assertOk();
+        $this->guardarFicha('Transferencia');
+        $this->assertNull($this->fila($this->rosa)->cuenta_banco);
+    }
+
+    private function guardarFicha(string $formaDePago)
+    {
+        $e  = Empleado::with('informacionLaboral')->find($this->rosa);
+        $il = $e->informacionLaboral;
+
+        return $this->putJson("/api/empleados/{$this->rosa}", [
+            ...$e->only(['nombres', 'apellidos', 'genero', 'estado_civil', 'num_hijos', 'nacionalidad',
+                'residencia', 'telefono', 'contacto_emergencia', 'parentesco_emergencia', 'telefono_emergencia',
+                'tipo_sangre', 'id_cargo', 'id_departamento']),
+            'cedula' => '0801-1995-00001',
+            'fecha_nacimiento' => '1995-01-01', 'tipo_contrato' => $il->tipo_contrato, 'fecha_inicio' => '2025-01-01',
+            'estado' => 'Activo', 'moneda' => 'Lempiras', 'salario_base' => 15000,
+            'forma_de_pago' => $formaDePago, 'num_cuenta' => '123456',
+        ])->assertOk();
     }
 }
