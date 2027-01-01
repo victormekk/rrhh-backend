@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Calculos\Fechas;
+use App\Models\AguinaldoExtra;
+use App\Models\AguinaldoFijo;
 use App\Models\CabeceraPlanilla;
 use App\Models\DetallePlanilla;
 use App\Models\Empleado;
@@ -140,6 +142,17 @@ class DashboardController extends Controller
             ->groupBy('anio', 'mes', 'tipo_planilla')
             ->get();
 
+        // Aguinaldos y catorceavos (fijos y extras), por el mes en que se generaron.
+        $especiales = collect([AguinaldoFijo::class, AguinaldoExtra::class])
+            ->flatMap(fn($modelo) => $modelo::select(
+                    DB::raw('YEAR(fecha_generada) as anio'),
+                    DB::raw('MONTH(fecha_generada) as mes'),
+                    DB::raw('SUM(total_aguinaldo) as total')
+                )
+                ->where('fecha_generada', '>=', $desde)
+                ->groupBy('anio', 'mes')
+                ->get());
+
         $resultado = [];
         for ($i = 11; $i >= 0; $i--) {
             $m     = Carbon::now()->subMonths($i);
@@ -154,6 +167,7 @@ class DashboardController extends Controller
                 'label'  => $label,
                 'fijos'  => (float) ($fijos->total  ?? 0),
                 'extras' => (float) ($extras->total ?? 0),
+                'especiales' => round((float) $especiales->where('anio', $anio)->where('mes', $mesN)->sum('total'), 2),
             ];
         }
 
