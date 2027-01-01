@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-// Gráfica de costo por mes: además de Fijos y Extras trae los aguinaldos/catorceavos.
+// Gráfica de costo por mes: además de Fijos y Extras trae los catorceavos/aguinaldos de cada uno.
 class DashboardPlanillasChartTest extends TestCase
 {
     use RefreshDatabase;
@@ -62,7 +62,8 @@ class DashboardPlanillasChartTest extends TestCase
 
         // 12 meses que terminan en enero 2027: diciembre 2026 es el penúltimo.
         $meses = $this->getJson('/api/dashboard/planillas-chart')->assertOk()->json();
-        $this->assertEquals(18000, $meses[10]['especiales']);
-        $this->assertEquals(0, $meses[11]['especiales']);
+        $this->assertEquals(18000, $meses[10]['especiales_fijos']);
+        $this->assertEquals(0, $meses[10]['especiales_extras']);
+        $this->assertEquals(0, $meses[11]['especiales_fijos']);
     }
 }

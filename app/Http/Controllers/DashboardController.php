@@ -142,16 +142,17 @@ class DashboardController extends Controller
             ->groupBy('anio', 'mes', 'tipo_planilla')
             ->get();
 
-        // Aguinaldos y catorceavos (fijos y extras), por el mes en que se generaron.
-        $especiales = collect([AguinaldoFijo::class, AguinaldoExtra::class])
-            ->flatMap(fn($modelo) => $modelo::select(
-                    DB::raw('YEAR(fecha_generada) as anio'),
-                    DB::raw('MONTH(fecha_generada) as mes'),
-                    DB::raw('SUM(total_aguinaldo) as total')
-                )
-                ->where('fecha_generada', '>=', $desde)
-                ->groupBy('anio', 'mes')
-                ->get());
+        // Catorceavos y aguinaldos de fijos y de extras, por el mes en que se generaron.
+        $especiales = fn(string $modelo) => $modelo::select(
+                DB::raw('YEAR(fecha_generada) as anio'),
+                DB::raw('MONTH(fecha_generada) as mes'),
+                DB::raw('SUM(total_aguinaldo) as total')
+            )
+            ->where('fecha_generada', '>=', $desde)
+            ->groupBy('anio', 'mes')
+            ->get();
+        $especialesFijos  = $especiales(AguinaldoFijo::class);
+        $especialesExtras = $especiales(AguinaldoExtra::class);
 
         $resultado = [];
         for ($i = 11; $i >= 0; $i--) {
@@ -167,7 +168,8 @@ class DashboardController extends Controller
                 'label'  => $label,
                 'fijos'  => (float) ($fijos->total  ?? 0),
                 'extras' => (float) ($extras->total ?? 0),
-                'especiales' => round((float) $especiales->where('anio', $anio)->where('mes', $mesN)->sum('total'), 2),
+                'especiales_fijos'  => (float) ($especialesFijos->where('anio', $anio)->where('mes', $mesN)->first()->total ?? 0),
+                'especiales_extras' => (float) ($especialesExtras->where('anio', $anio)->where('mes', $mesN)->first()->total ?? 0),
             ];
         }
 
