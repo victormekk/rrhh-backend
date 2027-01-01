@@ -53,6 +53,7 @@ Route::middleware(['auth:sanctum', 'usuario.activo'])->group(function () {
     Route::get('/dashboard/stats', [DashboardController::class, 'stats']);
     Route::get('/dashboard/planillas-chart', [DashboardController::class, 'chartPlanillas'])->middleware('permiso:dashboard.ver_montos');
     Route::get('/dashboard/jubilaciones', [DashboardController::class, 'jubilaciones'])->middleware('permiso:dashboard.ver_jubilaciones');
+    Route::get('/dashboard/antiguedad', [DashboardController::class, 'antiguedad'])->middleware('permiso:empleados.ver');
 
     // Marcas de los relojes (Cargar Marcas)
     Route::get('/asistencias/resumen', [AsistenciaController::class, 'resumen'])->middleware('permiso:marcas.ver,planillas.ver');

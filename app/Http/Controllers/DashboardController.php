@@ -75,6 +75,56 @@ class DashboardController extends Controller
         );
     }
 
+    // Distribución por antigüedad: empleados activos (sin ejecutivos) agrupados por
+    // los años que llevan desde su fecha de inicio, con la lista de cada grupo.
+    public function antiguedad()
+    {
+        $hoy = Carbon::today();
+        $grupos = [
+            ['label' => 'Menos de 1 año', 'desde' => 0,  'hasta' => 1],
+            ['label' => '1 a 3 años',     'desde' => 1,  'hasta' => 3],
+            ['label' => '3 a 5 años',     'desde' => 3,  'hasta' => 5],
+            ['label' => '5 a 10 años',    'desde' => 5,  'hasta' => 10],
+            ['label' => 'Más de 10 años', 'desde' => 10, 'hasta' => null],
+        ];
+        $grupos = array_map(fn($g) => [...$g, 'empleados' => []], $grupos);
+
+        $empleados = Empleado::with(['informacionLaboral', 'departamento:id,nombre', 'cargo:id,nombre'])
+            ->whereHas('informacionLaboral', fn($q) => $q->where('estado', 'Activo')
+                ->where('tipo_contrato', '<>', InformacionLaboral::EJECUTIVO)
+                ->whereNotNull('fecha_inicio'))
+            ->get()
+            ->sortBy(fn($e) => $e->informacionLaboral->fecha_inicio);
+
+        foreach ($empleados as $emp) {
+            $inicio = Carbon::parse($emp->informacionLaboral->fecha_inicio)->startOfDay();
+            $meses  = max(0, (int) $inicio->diffInMonths($hoy));
+            $anios  = intdiv($meses, 12);
+            foreach ($grupos as &$g) {
+                if ($anios >= $g['desde'] && ($g['hasta'] === null || $anios < $g['hasta'])) {
+                    $g['empleados'][] = [
+                        'id'           => $emp->id,
+                        'nombre'       => trim("{$emp->nombres} {$emp->apellidos}"),
+                        'departamento' => $emp->departamento?->nombre ?? '—',
+                        'cargo'        => $emp->cargo?->nombre ?? '—',
+                        'tipo'         => $emp->informacionLaboral->tipo_contrato,
+                        'fecha_inicio' => $inicio->toDateString(),
+                        'anios'        => $anios,
+                        'meses'        => $meses % 12,
+                    ];
+                    break;
+                }
+            }
+            unset($g);
+        }
+
+        return response()->json(array_map(fn($g) => [
+            'label'     => $g['label'],
+            'total'     => count($g['empleados']),
+            'empleados' => $g['empleados'],
+        ], $grupos));
+    }
+
     public function chartPlanillas()
     {
         $desde = Carbon::now()->subMonths(11)->startOfMonth();
