@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\AguinaldoExtra;
+use App\Models\AguinaldoFijo;
 use App\Models\CabeceraPlanilla;
 use App\Models\CampoVariable;
 use App\Models\DetallePlanilla;
@@ -61,6 +63,31 @@ class PlanillasAbiertas
         }
 
         return $resultado;
+    }
+
+    // Copia la cuenta de pago de la ficha a las planillas de pago y especiales que
+    // siguen abiertas, para que Bancos/Cheques salgan con la forma de pago actual.
+    // Devuelve cuántos registros cambiaron.
+    public function sincronizarCuenta(int $idEmpleado): int
+    {
+        $cuenta = Empleado::with('informacionLaboral')->find($idEmpleado)?->informacionLaboral?->cuentaParaPago();
+
+        // Solo las filas cuya cuenta es distinta (<=> compara también los NULL).
+        $distinta = fn (string $columna) => fn ($q) => $q->whereRaw("NOT ({$columna} <=> ?)", [$cuenta]);
+
+        $cambios = DetallePlanilla::where('id_empleado', $idEmpleado)
+            ->whereIn('id_cabecera_planilla', CabeceraPlanilla::where('estado', '!=', 'Cerrado')->select('id'))
+            ->where($distinta('cuenta_banco'))
+            ->update(['cuenta_banco' => $cuenta]);
+
+        foreach ([AguinaldoFijo::class, AguinaldoExtra::class] as $modelo) {
+            $cambios += $modelo::where('id_empleado', $idEmpleado)
+                ->where('estado', '!=', 'Cerrado')
+                ->where($distinta('cuenta'))
+                ->update(['cuenta' => $cuenta]);
+        }
+
+        return $cambios;
     }
 
     public function ihssFijo(): float
